@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pyproject.toml と uv による開発用ライブラリ管理</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      line-height: 1.6;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 1rem;
+      color: #333;
+    }
+    h1, h2, h3 {
+      color: #2c3e50;
+    }
+    code {
+      background: #f4f4f4;
+      padding: 0.2em 0.4em;
+      border-radius: 3px;
+      font-family: monospace;
+    }
+    pre {
+      background: #f8f8f8;
+      padding: 1em;
+      border-radius: 5px;
+      overflow-x: auto;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+    }
+    .note {
+      background: #e7f3ff;
+      border-left: 4px solid #2196f3;
+      padding: 0.5em 1em;
+      margin: 1em 0;
+    }
+    .tip {
+      background: #e8f5e9;
+      border-left: 4px solid #4caf50;
+      padding: 0.5em 1em;
+      margin: 1em 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>pyproject.toml と uv による開発用ライブラリ管理</h1>
+
+  <section>
+    <h2>1. pyproject.toml の役割（開発用に使う場合）</h2>
+    <ul>
+      <li><code>requirements.txt</code> の代わりに、<strong>プロジェクトの依存ライブラリを管理する</strong>ファイルとして使えます。</li>
+      <li><code>pip install -e .</code> や <code>pip install '.[dev]'</code> のように、<strong>プロジェクトごとに必要なライブラリをまとめてインストール</strong>できます。</li>
+      <li>ツール（linter, formatter, test runner など）の設定もここに書くことができます。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>2. 最低限の pyproject.toml の書き方</h2>
+
+    <h3>2.1 プロジェクト名とバージョン（任意）</h3>
+    <pre><code>[project]
+name = "my-dev-project"
+version = "0.1.0"
+description = "開発用プロジェクト"</code></pre>
+    <ul>
+      <li>公開しないなら <code>name</code> や <code>version</code> は省略しても構いません。</li>
+      <li>ただし、<code>pip install -e .</code> で「このディレクトリをインストール」するときには、<code>[project]</code> セクションがあると便利です。</li>
+    </ul>
+
+    <h3>2.2 依存ライブラリの指定</h3>
+    <pre><code>[project]
+name = "my-dev-project"
+version = "0.1.0"
+
+dependencies = [
+    "requests",
+    "pandas>=2.0.0",
+    "numpy",
+]</code></pre>
+    <ul>
+      <li><code>dependencies</code> に、<strong>このプロジェクトで必ず必要なライブラリ</strong>を列挙します。</li>
+      <li>バージョン指定も可能です（例: <code>"pandas>=2.0.0"</code>）。</li>
+    </ul>
+
+    <h3>2.3 開発用（dev）依存の分離</h3>
+    <p>開発時だけ必要なライブラリ（テスト、lint、フォーマッタなど）は、<code>[project.optional-dependencies]</code> に分けて書くのが一般的です。</p>
+    <pre><code>[project]
+name = "my-dev-project"
+version = "0.1.0"
+
+dependencies = [
+    "requests",
+    "pandas>=2.0.0",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "black",
+    "mypy",
+    "flake8",
+]</code></pre>
+    <ul>
+      <li><code>dev</code> という名前は任意です（<code>test</code>, <code>lint</code> などでもOK）。</li>
+      <li>インストール時は次のように指定します：
+        <ul>
+          <li>通常の依存のみ：<code>pip install .</code></li>
+          <li>開発用も含めて全部：<code>pip install '.[dev]'</code></li>
+        </ul>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. インストールと使い方のイメージ</h2>
+
+    <h3>3.1 プロジェクトの構造例</h3>
+    <pre><code>my-project/
+├── pyproject.toml
+├── src/
+│   └── mymodule.py
+└── tests/
+    └── test_mymodule.py</code></pre>
+
+    <h3>3.2 インストールコマンド</h3>
+    <pre><code># カレントディレクトリに pyproject.toml がある状態で
+
+# 通常の依存のみインストール
+pip install .
+
+# 開発用依存も含めて全部インストール
+pip install '.[dev]'
+
+# 開発モード（-e）でインストール（コード変更が即反映される）
+pip install -e '.[dev]'</code></pre>
+    <ul>
+      <li><code>-e</code> をつけると「編集可能モード」になり、<code>src/</code> 以下のコードを書き換えると、そのまま反映されます。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>4. ツール設定の例（任意）</h2>
+    <p><code>[tool.*]</code> セクションで、各種ツールの設定も書けます。</p>
+    <pre><code>[tool.black]
+line-length = 88
+target-version = ['py311']
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "--verbose --tb=short"
+testpaths = ["tests"]</code></pre>
+    <ul>
+      <li>これらは「設定」であり、<strong>依存ライブラリの管理とは別</strong>です。</li>
+      <li>各ツールが <code>pyproject.toml</code> を読む仕様になっていれば、<code>.cfg</code> や <code>.ini</code> ファイルを減らせます。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>5. uv を使う場合の pyproject.toml</h2>
+
+    <h3>5.1 uv と pyproject.toml の基本関係</h3>
+    <ul>
+      <li>uv は、<strong>標準的な <code>pyproject.toml</code> の <code>[project]</code> と <code>[project.optional-dependencies]</code> を読み取る</strong>ツールです。</li>
+      <li><code>uv sync</code> コマンドで、<code>pyproject.toml</code> に書かれた依存関係を一括インストールできます。</li>
+      <li><code>uv sync --extra &lt;名前&gt;</code> で、<strong>optional-dependencies の特定グループだけを追加インストール</strong>できます。</li>
+    </ul>
+
+    <h3>5.2 開発用の最小限 pyproject.toml（uv 対応）</h3>
+    <pre><code>[project]
+name = "my-dev-project"
+version = "0.1.0"
+dependencies = [
+    "requests",
+    "pandas>=2.0.0",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "black",
+    "mypy",
+    "flake8",
+]</code></pre>
+    <ul>
+      <li><code>[project]</code> の <code>dependencies</code>：<strong>常に必要なライブラリ</strong>を書きます。</li>
+      <li><code>[project.optional-dependencies]</code>：<strong>開発時だけ必要なライブラリ</strong>をグループ（extras）として分けます。</li>
+    </ul>
+
+    <h3>5.3 uv でのインストール方法</h3>
+    <pre><code># 通常の依存のみインストール
+uv sync
+
+# 開発用（dev）も含めてインストール
+uv sync --extra dev
+
+# 別の Python バージョンでインストール
+uv sync --python 3.12 --extra dev</code></pre>
+    <ul>
+      <li><code>--extra</code> は複数指定も可能です：
+        <pre><code>uv sync --extra dev --extra test</code></pre>
+      </li>
+    </ul>
+
+    <h3>5.4 「<code>[]</code> でカスタマイズ」の正体（extras / optional-dependencies）</h3>
+    <p>「<code>[]</code> でカスタマイズ」は、<strong>extras（追加機能群）</strong>を指定するための構文です。</p>
+    <ul>
+      <li>pip の例（イメージ）：
+        <pre><code>pip install '.[dev]'</code></pre>
+        <ul>
+          <li><code>.[dev]</code> の <code>[dev]</code> 部分が extras 指定です。</li>
+          <li>これは <code>pyproject.toml</code> の <code>[project.optional-dependencies]</code> の <code>dev</code> グループに対応します。</li>
+        </ul>
+      </li>
+      <li>uv では、<strong><code>[]</code> ではなく <code>--extra</code> オプション</strong>で extras を指定します：
+        <pre><code># pip の '.[dev]' に相当
+uv sync --extra dev
+
+# pip の '.[dev,test]' に相当
+uv sync --extra dev --extra test</code></pre>
+      </li>
+    </ul>
+
+    <h3>5.5 複数のグループ（extras）を作る例</h3>
+    <pre><code>[project]
+name = "my-dev-project"
+version = "0.1.0"
+dependencies = [
+    "requests",
+    "pandas>=2.0.0",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = [
+    "black",
+    "mypy",
+    "flake8",
+]
+test = [
+    "pytest",
+    "pytest-cov",
+]
+docs = [
+    "sphinx",
+    "sphinx-rtd-theme",
+]</code></pre>
+    <p>インストール例：</p>
+    <pre><code># 通常のみ
+uv sync
+
+# 開発用（lint + formatter）
+uv sync --extra dev
+
+# テスト環境
+uv sync --extra test
+
+# ドキュメント環境
+uv sync --extra docs
+
+# 全部まとめて
+uv sync --extra dev --extra test --extra docs</code></pre>
+
+    <h3>5.6 uv 特有の便利設定（任意）</h3>
+    <p>uv は <code>[tool.uv]</code> セクションで、追加の挙動をカスタマイズできます。</p>
+
+    <h4>5.6.1 依存元のカスタマイズ（ローカルパスや Git など）</h4>
+    <pre><code>[tool.uv.sources]
+# ローカルのパッケージを開発中だけ使う
+my-local-pkg = { path = "./packages/my-local-pkg" }
+
+# Git リポジトリからインストール
+httpx = { git = "https://github.com/encode/httpx", tag = "0.27.0" }</code></pre>
+    <ul>
+      <li><code>[project]dependencies</code> で <code>"my-local-pkg"</code> や <code>"httpx"</code> を指定しておき、ここで「どこから取るか」を上書きできます。</li>
+    </ul>
+
+    <h4>5.6.2 依存グループごとの Python バージョン制約</h4>
+    <pre><code>[tool.uv.dependency-groups.dev]
+requires-python = ">=3.11"</code></pre>
+    <ul>
+      <li><code>dev</code> グループだけ Python 3.11 以上を要求する、といった指定ができます。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>6. まとめ</h2>
+    <ul>
+      <li><strong>パッケージ公開をしない開発用途</strong>であれば、<code>pyproject.toml</code> は主に以下で十分です：
+        <ul>
+          <li><code>[project]</code> セクションでプロジェクト情報と <code>dependencies</code></li>
+          <li><code>[project.optional-dependencies]</code> で <code>dev</code> などの開発用依存を分離</li>
+        </ul>
+      </li>
+      <li>インストールは <code>pip install '.[dev]'</code> や <code>uv sync --extra dev</code> のようにまとめて行えます。</li>
+      <li>必要に応じて <code>[tool.*]</code> で linter/formatter などの設定を一元管理できます。</li>
+      <li>uv では extras を <code>--extra</code> オプションで指定し、<code>[project.optional-dependencies]</code> のグループごとに環境を構築できます。</li>
+    </ul>
+  </section>
+</body>
+</html>
